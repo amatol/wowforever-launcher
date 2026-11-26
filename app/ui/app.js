@@ -243,7 +243,7 @@ async function refreshLauncherUpdate() {
     return;
   }
   $('launcher-update-detail').textContent = t('launcherUpdateDetail', {
-    version: launcherUpdate.version,
+    version: formatLauncherVersion(launcherUpdate.version),
     size: formatBytes(launcherUpdate.size),
   });
   $('launcher-update-btn').disabled = false;
@@ -523,10 +523,17 @@ async function prepareClientConfig() {
   }
 }
 
+function formatLauncherVersion(value) {
+  const v = String(value || '');
+  return /^\d{12}$/.test(v)
+    ? `${v.slice(0, 4)}.${v.slice(4, 6)}.${v.slice(6, 8)} ${v.slice(8, 10)}:${v.slice(10, 12)}`
+    : v;
+}
+
 function applyState() {
   setLanguage(state.settings.language);
   $('realm-field').textContent = t('realm', { name: state.settings.server.name || 'Дримворлд Навсегда' });
-  $('version').textContent = `v${state.version} · ${{ windows: 'Windows', macos: 'macOS', linux: 'Linux' }[state.platform]}`;
+  $('version').textContent = `v${formatLauncherVersion(state.version)} · ${{ windows: 'Windows', macos: 'macOS', linux: 'Linux' }[state.platform]}`;
   $('signup').hidden = !state.settings.server.website;
   const logged = !!state.email;
   $('view-login').hidden = logged;

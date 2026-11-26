@@ -1,6 +1,31 @@
 use std::path::PathBuf;
 use std::process::Command;
 
+/// Версия лаунчера для игроков и самообновления — `YYYYMMDDHHMM`.
+///
+/// Cargo и Tauri требуют semver, поэтому в `Cargo.toml` и `tauri.conf.json`
+/// хранится `2026.11.26-t1403`, а здесь из неё получаются 12 цифр
+/// `202611261403`. Переменная `FOREVER_LAUNCHER_VERSION` позволяет задать
+/// версию явно при сборке.
+fn launcher_version() -> String {
+    println!("cargo:rerun-if-env-changed=FOREVER_LAUNCHER_VERSION");
+    let raw = match std::env::var("FOREVER_LAUNCHER_VERSION") {
+        Ok(value) if !value.trim().is_empty() => value,
+        _ => std::env::var("CARGO_PKG_VERSION").expect("CARGO_PKG_VERSION"),
+    };
+    let version: String = raw
+        .trim()
+        .trim_start_matches('v')
+        .chars()
+        .filter(|c| c.is_ascii_digit())
+        .collect();
+    assert!(
+        version.len() == 12,
+        "версия лаунчера должна быть YYYYMMDDHHMM (или semver 2026.11.26-t1403), получено {raw}"
+    );
+    version
+}
+
 /// macOS: the key patch library loaded into the game copy (app/macos/keypatch.c), universal so that it fits the
 /// game whether it runs native or under Rosetta. Embedded in the launcher with include_bytes!.
 fn build_keypatch() {
@@ -53,6 +78,7 @@ fn build_keypatch_linux() {
 }
 
 fn main() {
+    println!("cargo:rustc-env=FOREVER_LAUNCHER_VERSION={}", launcher_version());
     embed_ca();
     if std::env::var("CARGO_CFG_TARGET_OS").as_deref() == Ok("macos") {
         build_keypatch();

@@ -1,5 +1,21 @@
 # Сборка лаунчера
 
+## Версия
+
+Версия для игроков — `YYYYMMDDHHMM` по Москве. Перед сборкой задайте её:
+
+```bash
+cd /root/launcher
+scripts/set-version.sh 202611261403
+# или текущее время:
+scripts/set-version.sh
+```
+
+Скрипт пишет semver `2026.11.26-t1403` в `Cargo.toml`, `tauri.conf.json`
+и `Cargo.lock`; `build.rs` превращает её в `202611261403` для интерфейса,
+манифеста и самообновления. При сборке можно также явно передать
+`FOREVER_LAUNCHER_VERSION=202611261403`.
+
 ## Локальная сборка MinGW (Linux → Windows)
 
 Для автономного EXE нужно встроить официальный `WebView2Loader.dll`
@@ -35,8 +51,9 @@ Workflow: `.github/workflows/launcher.yml` (Windows only).
 
 1. Запушьте репозиторий в `https://github.com/amatol/wowforever-launcher`.
 2. Откройте **Actions → Launcher → Run workflow**.
-3. Укажите версию, например `1.0.0`, и запустите.
-4. Через ~10–15 минут появится релиз `v1.0.0` с NSIS-установщиком.
+3. Укажите версию `YYYYMMDDHHMM`, например `202611261403`, и запустите.
+   Пустое поле означает текущее время Europe/Moscow и сборку без релиза.
+4. Через ~10–15 минут появится релиз `v202611261403` с NSIS-установщиком.
 
 Публичный CA уже лежит в `app/src-tauri/resources/forever_root_ca.crt`.
 Переменные репозитория не обязательны: адрес, мир и сайт заданы по умолчанию

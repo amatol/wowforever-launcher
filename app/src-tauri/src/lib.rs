@@ -87,7 +87,7 @@ fn get_state(state: State<AppState>) -> Snapshot {
         game_version: config::installed_version(std::path::Path::new(&settings.game_dir)),
         email: Session::load().filter(|s| !s.is_expired()).map(|s| s.email),
         platform: if cfg!(windows) { "windows" } else if cfg!(target_os = "macos") { "macos" } else { "linux" },
-        version: env!("CARGO_PKG_VERSION"),
+        version: launcher_update::current_version(),
         locales: config::LOCALES,
         runners: runners(),
         playing: state.playing.load(Ordering::SeqCst),

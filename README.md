@@ -25,6 +25,9 @@
 GitHub Actions, Windows only: `.github/workflows/launcher.yml`.
 Результат — `Forever AI.exe` и NSIS-установщик.
 
+Версия — `YYYYMMDDHHMM` по Москве; перед сборкой задайте её
+`scripts/set-version.sh`. Подробности — [docs/BUILD.md](docs/BUILD.md).
+
 Локально (Windows):
 
 ```powershell

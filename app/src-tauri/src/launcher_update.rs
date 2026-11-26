@@ -55,15 +55,20 @@ pub struct LauncherUpdateEvent {
     pub message: String,
 }
 
-fn current_version() -> &'static str {
-    env!("CARGO_PKG_VERSION")
+/// Версия сборки в формате `YYYYMMDDHHMM`; её же показывает интерфейс.
+pub fn current_version() -> &'static str {
+    env!("FOREVER_LAUNCHER_VERSION")
 }
 
 /// Числовые компоненты версии; хвостовые нули не считаются новой версией.
+/// Дата-время `YYYYMMDDHHMM` сравнивается как одно число и поэтому старше
+/// любых прежних версий вида `1.4.31`.
 fn version_parts(value: &str) -> Vec<u64> {
+    let value = value.trim().trim_start_matches('v');
+    if value.len() == 12 && value.chars().all(|c| c.is_ascii_digit()) {
+        return vec![value.parse().unwrap_or(0)];
+    }
     let mut parts: Vec<u64> = value
-        .trim()
-        .trim_start_matches('v')
         .split('.')
         .map(|part| part.parse::<u64>().unwrap_or(0))
         .collect();
@@ -304,5 +309,19 @@ mod tests {
         assert!(!is_newer("1.0.9", "1.1.0"));
         assert!(!is_newer("1.1.1.0", "1.1.1"));
         assert!(is_newer("v2.0.0", "1.9.9"));
+    }
+
+    #[test]
+    fn build_version_is_a_date_timestamp() {
+        assert_eq!(current_version().len(), 12);
+        assert!(current_version().chars().all(|c| c.is_ascii_digit()));
+    }
+
+    #[test]
+    fn date_versions_replace_release_versions() {
+        assert!(is_newer("202611261403", "1.4.31"));
+        assert!(is_newer("202611261404", "202611261403"));
+        assert!(!is_newer("202611261403", "202611261403"));
+        assert!(!is_newer("1.4.31", "202611261403"));
     }
 }
