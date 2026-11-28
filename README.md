@@ -108,6 +108,24 @@ PROTON=/path/to/proton xvfb-run -a python3 app/linux/test_proton.py
 Тесты создают отдельный временный префикс и синтетический `Wow.exe`; проверка
 реального входа на сервер всё равно требует Steam Deck/Steam Machine.
 
+## macOS (Apple Silicon)
+
+Сборка **только arm64** для Apple M. GitHub Actions job `macos` собирает
+`Forever AI.app`, DMG и ZIP для самообновления.
+
+- Установка: `~/Applications/World of Warcraft/_forever_`; внутри лежат
+  `World of Warcraft.app`, `Data` и `.build.info`.
+- `Data` скачивается с Яндекс Диска, а сама `World of Warcraft.app` — с
+  нашего сервера (`/launcher/files-71037-macos/`). Используются отдельные
+  `manifest_macos.json` и `client_build_macos.json`.
+- «Проверить клиент» сверяет и Data, и файлы `.app`; отличающиеся файлы
+  скачиваются из соответствующего источника.
+- Самообновление лаунчера: ZIP из `launcher_manifest_macos.json`. После
+  выхода лаунчера helper ждёт завершения процесса, заменяет `.app` через
+  `ditto` и снова открывает его. Нужны права на запись в папку с `.app`.
+- Без нотаризации Apple Gatekeeper может потребовать правый клик →
+  «Открыть»; это ожидаемо для ad-hoc подписи.
+
 ## Настройки
 
 По умолчанию:
