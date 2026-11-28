@@ -29,8 +29,8 @@
   ставится в `~/Applications/World of Warcraft/_forever_`, `Data` — с
   Яндекс Диска, `World of Warcraft.app` — с нашего сервера. Отдельные
   `manifest_macos.json`/`client_build_macos.json`/`launcher_manifest_macos.json`.
-  ZIP: 2727478 байт, SHA-256
-  `7e67b0cf59d6a56edc3a0c042c3615819c9ff989b9fa19c35f8345e149d71ec8`.
+  ZIP: 2727837 байт, SHA-256
+  `3dd4d47f263d372bd8a38115296fbb8d9ac9d246e7a022290e5ee81bd15cd37e`.
 - Windows и SteamOS: опубликованы **1.4.31** (следующая сборка будет
   дата-версией). Самообновление продолжает
   скачивание после обрыва или перезапуска; до 50 повторов через 5 секунд,
