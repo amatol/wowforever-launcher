@@ -163,12 +163,20 @@ jobs:
         run: |
           npx --yes @tauri-apps/cli@2 build --target aarch64-apple-darwin --bundles dmg \
             --config "{\"version\":\"${{ needs.prepare.outputs.semver }}\",\"bundle\":{\"macOS\":{\"minimumSystemVersion\":\"11.0\",\"signingIdentity\":\"-\"}}}"
+          out="src-tauri/target/aarch64-apple-darwin/release"
           app="src-tauri/target/aarch64-apple-darwin/release/bundle/macos/Forever AI.app"
           dmg="$(find src-tauri/target/aarch64-apple-darwin/release/bundle/dmg -name '*.dmg' -type f | head -1)"
-          test -d "$app"
           test -n "$dmg"
-          ditto -c -k --sequesterRsrc --keepParent "$app" "src-tauri/target/aarch64-apple-darwin/release/Forever-AI-macOS-arm64.zip"
-          cp "$dmg" "src-tauri/target/aarch64-apple-darwin/release/Forever-AI-macOS-arm64.dmg"
+          if [ -d "$app" ]; then
+            ditto -c -k --sequesterRsrc --keepParent "$app" "$out/Forever-AI-macOS-arm64.zip"
+          else
+            # Tauri cleans the intermediate .app after creating the DMG.
+            mount="$(mktemp -d)"
+            hdiutil attach -nobrowse -readonly -mountpoint "$mount" "$dmg" >/dev/null
+            ditto -c -k --sequesterRsrc --keepParent "$mount/Forever AI.app" "$out/Forever-AI-macOS-arm64.zip"
+            hdiutil detach "$mount" >/dev/null
+          fi
+          cp "$dmg" "$out/Forever-AI-macOS-arm64.dmg"
 
       - uses: actions/upload-artifact@v4
         with:
