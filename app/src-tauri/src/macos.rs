@@ -73,6 +73,21 @@ pub fn prepare_copy(settings: &Settings, mut progress: impl FnMut(&str)) -> Resu
     run("ditto", &[os(&original), os(&tmp)])?;
     run("xattr", &["-cr".as_ref(), os(&tmp)])?;
 
+    // Downloaded files have no executable bit. The game binary and the voice
+    // helper must be executable before codesign/open.
+    use std::os::unix::fs::PermissionsExt;
+    for relative in ["Contents/MacOS", "Contents/Helpers/WowVoiceProxy.app/Contents/MacOS"] {
+        if let Ok(entries) = std::fs::read_dir(tmp.join(relative)) {
+            for entry in entries.flatten() {
+                if entry.path().is_file() {
+                    let mut permissions = entry.metadata().map_err(|e| e.to_string())?.permissions();
+                    permissions.set_mode(0o755);
+                    std::fs::set_permissions(entry.path(), permissions).map_err(|e| e.to_string())?;
+                }
+            }
+        }
+    }
+
     progress(t("mac_signing"));
     // nested code first: helper apps, then the files next to the executable (icudt*.dat: codesign refuses the
     // app while they are unsigned), then the app itself
