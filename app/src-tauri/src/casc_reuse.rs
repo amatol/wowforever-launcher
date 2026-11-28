@@ -225,7 +225,7 @@ mod tests {
     use super::*;
     fn folder() -> PathBuf {
         let p = std::env::temp_dir().join(format!("reuse-{}-{}", std::process::id(), std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).unwrap().as_nanos()));
-        fs::create_dir_all(p.join("Data/data")).unwrap(); p
+        fs::create_dir_all(p.join("Data").join("data")).unwrap(); p
     }
     fn bytes(size: usize) -> Vec<u8> {
         let mut state = 17u64;
@@ -235,9 +235,9 @@ mod tests {
     fn shifted_archive_is_reused_without_indices() {
         let old = folder(); let new = folder(); let stage = folder();
         let data = bytes(5 * MAX);
-        fs::write(old.join("Data/data/data.007"), &data).unwrap();
+        fs::write(old.join("Data").join("data").join("data.007"), &data).unwrap();
         let mut changed = b"new prefix shifts every offset".to_vec(); changed.extend_from_slice(&data);
-        fs::write(new.join("Data/data/data.000"), &changed).unwrap();
+        fs::write(new.join("Data").join("data").join("data.000"), &changed).unwrap();
         let archive = describe(&new, "Data/data/data.000").unwrap();
         let recipe = Recipe { format: "gear-v1".into(), data_revision: "r".into(), files: vec![archive.clone()] };
         validate(&recipe, "r").unwrap();
@@ -252,17 +252,17 @@ mod tests {
             file.seek(SeekFrom::Start(range.offset)).unwrap();file.write_all(part).unwrap();
         }
         assert_eq!(fs::read(temp).unwrap(), changed);
-        assert_eq!(fs::read(old.join("Data/data/data.007")).unwrap(), data);
+        assert_eq!(fs::read(old.join("Data").join("data").join("data.007")).unwrap(), data);
         for p in [old,new,stage] { fs::remove_dir_all(p).unwrap(); }
     }
     #[test]
     fn changed_source_is_never_copied_unchecked() {
         let old = folder(); let stage = folder();
-        fs::write(old.join("Data/data/data.000"), bytes(MAX)).unwrap();
+        fs::write(old.join("Data").join("data").join("data.000"), bytes(MAX)).unwrap();
         let archive = describe(&old, "Data/data/data.000").unwrap();
         let mut recipe = Recipe { format: "gear-v1".into(), data_revision: "r".into(), files: vec![archive.clone()] };
         let index = scan(&old, &recipe, |_, _| {}).unwrap();
-        fs::write(old.join("Data/data/data.000"), vec![0; MAX]).unwrap();
+        fs::write(old.join("Data").join("data").join("data.000"), vec![0; MAX]).unwrap();
         let (_, ranges, reused) = assemble(&stage, &archive, &index).unwrap();
         assert_eq!(reused, 0); assert_eq!(ranges.iter().map(|r|r.size).sum::<u64>(), archive.size);
         recipe.files[0].path = "../escape".into();assert!(validate(&recipe,"r").is_err());
