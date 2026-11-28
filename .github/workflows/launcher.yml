@@ -133,9 +133,10 @@ jobs:
           if-no-files-found: error
 
   macos:
-    # Apple Silicon only: build the .app/dmg for aarch64 and a ZIP for self-update.
+    # Apple Silicon only: cross-build the aarch64 .app/dmg on the Intel macOS runner
+    # (the repository cannot use GitHub arm64 macOS runners).
     needs: prepare
-    runs-on: macos-14
+    runs-on: macos-13
     env:
       FOREVER_LAUNCHER_VERSION: ${{ needs.prepare.outputs.version }}
     steps:
