@@ -1,6 +1,6 @@
 [package]
 name = "forever-ai-launcher"
-version = "2026.11.26-t1403"
+version = "2026.11.28-t2310"
 description = "Дримворлд Навсегда - лаунчер WoW Forever (TrinityCore)"
 edition = "2021"
 publish = false

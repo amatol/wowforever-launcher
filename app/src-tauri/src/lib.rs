@@ -237,13 +237,28 @@ async fn install_client(app: AppHandle, state: State<'_, AppState>) -> Result<()
     let settings = state.settings.lock().unwrap().clone();
     let root = updater::normalize_install_root(Path::new(&settings.game_dir))?;
     updater::install_client(&app, &settings, &root).await?;
-    let game_dir = root.join("_forever_");
-    if !game_dir.join("Wow.exe").is_file() {
-        return Err("После установки не найден _forever_/Wow.exe".into());
+    #[cfg(target_os = "macos")]
+    {
+        let has_app = std::fs::read_dir(&root).ok().is_some_and(|entries| entries.flatten().any(|entry| {
+            entry.path().extension().is_some_and(|ext| ext == "app")
+        }));
+        if !has_app || !root.join("Data").is_dir() {
+            return Err("После установки не найден World of Warcraft.app или Data".into());
+        }
+        let mut current = state.settings.lock().unwrap();
+        current.game_dir = root.to_string_lossy().into_owned();
+        current.save().map_err(|error| error.to_string())?;
     }
-    let mut current = state.settings.lock().unwrap();
-    current.game_dir = config::default_game_dir();
-    current.save().map_err(|error| error.to_string())?;
+    #[cfg(not(target_os = "macos"))]
+    {
+        let game_dir = root.join("_forever_");
+        if !game_dir.join("Wow.exe").is_file() {
+            return Err("После установки не найден _forever_/Wow.exe".into());
+        }
+        let mut current = state.settings.lock().unwrap();
+        current.game_dir = config::default_game_dir();
+        current.save().map_err(|error| error.to_string())?;
+    }
     Ok(())
 }
 

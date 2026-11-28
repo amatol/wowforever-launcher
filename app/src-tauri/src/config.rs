@@ -222,6 +222,11 @@ impl Session {
 
 /// Language the client was installed with, from the Tags column of .build.info next to the game folder.
 pub fn installed_locale(game_dir: &Path) -> Option<String> {
+    #[cfg(target_os = "macos")]
+    let info = std::fs::read_to_string(game_dir.join(".build.info"))
+        .or_else(|_| std::fs::read_to_string(game_dir.parent().unwrap_or(game_dir).join(".build.info")))
+        .ok()?;
+    #[cfg(not(target_os = "macos"))]
     let info = std::fs::read_to_string(game_dir.parent()?.join(".build.info")).ok()?;
     let line = info.lines().find(|l| l.contains("wowf"))?;
     LOCALES.iter().find(|l| line.contains(&format!("{l} text"))).map(|l| l.to_string())
@@ -229,6 +234,11 @@ pub fn installed_locale(game_dir: &Path) -> Option<String> {
 
 /// Full client version (e.g. 1.60.1.70450), from the Version column of .build.info next to the game folder.
 pub fn installed_version(game_dir: &Path) -> Option<String> {
+    #[cfg(target_os = "macos")]
+    let info = std::fs::read_to_string(game_dir.join(".build.info"))
+        .or_else(|_| std::fs::read_to_string(game_dir.parent().unwrap_or(game_dir).join(".build.info")))
+        .ok()?;
+    #[cfg(not(target_os = "macos"))]
     let info = std::fs::read_to_string(game_dir.parent()?.join(".build.info")).ok()?;
     let mut lines = info.lines();
     let header: Vec<&str> = lines.next()?.split('|').map(|c| c.split('!').next().unwrap_or("")).collect();

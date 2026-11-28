@@ -132,9 +132,55 @@ jobs:
           path: app/src-tauri/target/release/Forever-AI-SteamOS.AppImage
           if-no-files-found: error
 
+  macos:
+    # Apple Silicon only: build the .app/dmg for aarch64 and a ZIP for self-update.
+    needs: prepare
+    runs-on: macos-14
+    env:
+      FOREVER_LAUNCHER_VERSION: ${{ needs.prepare.outputs.version }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: aarch64-apple-darwin
+
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: app/src-tauri
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Tests
+        working-directory: app/src-tauri
+        run: cargo test --lib
+
+      - name: Build
+        working-directory: app
+        shell: bash
+        run: |
+          npx --yes @tauri-apps/cli@2 build --target aarch64-apple-darwin --bundles dmg \
+            --config "{\"version\":\"${{ needs.prepare.outputs.semver }}\",\"bundle\":{\"macOS\":{\"minimumSystemVersion\":\"11.0\",\"signingIdentity\":\"-\"}}}"
+          app="src-tauri/target/aarch64-apple-darwin/release/bundle/macos/Forever AI.app"
+          dmg="$(find src-tauri/target/aarch64-apple-darwin/release/bundle/dmg -name '*.dmg' -type f | head -1)"
+          test -d "$app"
+          test -n "$dmg"
+          ditto -c -k --sequesterRsrc --keepParent "$app" "src-tauri/target/aarch64-apple-darwin/release/Forever-AI-macOS-arm64.zip"
+          cp "$dmg" "src-tauri/target/aarch64-apple-darwin/release/Forever-AI-macOS-arm64.dmg"
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: DreamworldForever-Launcher-macOS-arm64
+          path: |
+            app/src-tauri/target/aarch64-apple-darwin/release/Forever-AI-macOS-arm64.zip
+            app/src-tauri/target/aarch64-apple-darwin/release/Forever-AI-macOS-arm64.dmg
+          if-no-files-found: error
+
   release:
     if: inputs.version != '' || startsWith(github.ref, 'refs/tags/v')
-    needs: [prepare, build, linux]
+    needs: [prepare, build, linux, macos]
     runs-on: ubuntu-latest
     permissions:
       contents: write

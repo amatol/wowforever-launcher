@@ -165,6 +165,7 @@ fn base_url(settings: &Settings) -> Result<String, String> {
     Ok(base.to_string())
 }
 
+#[cfg(not(target_os = "macos"))]
 fn client_root(settings: &Settings) -> Result<PathBuf, String> {
     let raw = Path::new(&settings.game_dir);
     if raw.as_os_str().is_empty() {
@@ -180,6 +181,31 @@ fn client_root(settings: &Settings) -> Result<PathBuf, String> {
         }
     }
     Err("Не найдена папка _forever_ с Wow.exe".into())
+}
+
+/// macOS: the game is a .app bundle next to Data and .build.info. The default
+/// folder is ~/Applications/World of Warcraft/_forever_.
+#[cfg(target_os = "macos")]
+fn client_root(settings: &Settings) -> Result<PathBuf, String> {
+    let raw = Path::new(&settings.game_dir);
+    if raw.as_os_str().is_empty() {
+        return Err("Папка клиента не выбрана".into());
+    }
+    let is_root = |dir: &Path| {
+        dir.join("Data").is_dir()
+            || std::fs::read_dir(dir).ok().is_some_and(|entries| entries.flatten().any(|entry| {
+                entry.path().extension().is_some_and(|ext| ext == "app")
+            }))
+    };
+    if is_root(raw) {
+        return Ok(raw.to_path_buf());
+    }
+    if let Some(parent) = raw.parent() {
+        if is_root(parent) {
+            return Ok(parent.to_path_buf());
+        }
+    }
+    Err("Не найдена папка с World of Warcraft.app и Data".into())
 }
 
 fn safe_relative(path: &str) -> Result<PathBuf, String> {
@@ -212,15 +238,25 @@ async fn get_json<T: for<'de> Deserialize<'de>>(url: &str) -> Result<T, String> 
         .map_err(|error| format!("Некорректный ответ {url}: {error}"))
 }
 
+/// Windows/Linux and macOS use separate client manifests: the macOS app bundle
+/// is served from our server while its Data comes from Yandex Disk.
+fn client_manifest_name() -> &'static str {
+    if cfg!(target_os = "macos") { "manifest_macos.json" } else { "manifest.json" }
+}
+
+fn build_manifest_name() -> &'static str {
+    if cfg!(target_os = "macos") { "client_build_macos.json" } else { "client_build.json" }
+}
+
 async fn fetch_client_manifest(settings: &Settings) -> Result<ClientManifest, String> {
-    let url = format!("{}/manifest.json", base_url(settings)?);
+    let url = format!("{}/{}", base_url(settings)?, client_manifest_name());
     get_json(&url).await
 }
 
 /// The build manifest is optional so old servers without it keep working.
 async fn fetch_build_manifest(settings: &Settings) -> Option<BuildManifest> {
     let Ok(base) = base_url(settings) else { return None };
-    get_json::<BuildManifest>(&format!("{base}/client_build.json")).await.ok()
+    get_json::<BuildManifest>(&format!("{base}/{}", build_manifest_name())).await.ok()
 }
 
 fn required_build<'a>(build: Option<&'a BuildManifest>, manifest: &'a ClientManifest) -> &'a str {
@@ -634,19 +670,27 @@ pub fn normalize_install_root(path: &Path) -> Result<PathBuf, String> {
     if path.as_os_str().is_empty() {
         return Err("Папка установки не выбрана".into());
     }
-    let mut root = path.to_path_buf();
-    let is_forever = root
-        .file_name()
-        .and_then(|name| name.to_str())
-        .map(|name| name.eq_ignore_ascii_case("_forever_"))
-        .unwrap_or(false);
-    if is_forever {
-        root = root
-            .parent()
-            .ok_or_else(|| "Не удалось определить папку установки".to_string())?
-            .to_path_buf();
+    #[cfg(target_os = "macos")]
+    {
+        // The macOS client lives directly in _forever_ next to World of Warcraft.app.
+        return Ok(path.to_path_buf());
     }
-    Ok(root)
+    #[cfg(not(target_os = "macos"))]
+    {
+        let mut root = path.to_path_buf();
+        let is_forever = root
+            .file_name()
+            .and_then(|name| name.to_str())
+            .map(|name| name.eq_ignore_ascii_case("_forever_"))
+            .unwrap_or(false);
+        if is_forever {
+            root = root
+                .parent()
+                .ok_or_else(|| "Не удалось определить папку установки".to_string())?
+                .to_path_buf();
+        }
+        Ok(root)
+    }
 }
 
 /// Полная установка/докачка клиента в выбранный корень.

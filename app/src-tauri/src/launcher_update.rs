@@ -9,26 +9,25 @@
 
 use crate::config::Settings;
 use serde::{Deserialize, Serialize};
-#[cfg(any(windows, target_os = "linux"))]
+#[cfg(any(windows, target_os = "linux", target_os = "macos"))]
 use std::path::Path;
 use std::time::Duration;
 use tauri::AppHandle;
-#[cfg(any(windows, target_os = "linux"))]
+#[cfg(any(windows, target_os = "linux", target_os = "macos"))]
 use tauri::Emitter;
 
-#[cfg(any(windows, target_os = "linux"))]
+#[cfg(any(windows, target_os = "linux", target_os = "macos"))]
 #[path = "launcher_download.rs"]
 mod download;
 
 /// Linux updates only the AppImage build; it has its own manifest next to the Windows one.
-const SUPPORTED: bool = cfg!(windows) || cfg!(target_os = "linux");
+const SUPPORTED: bool = cfg!(windows) || cfg!(target_os = "linux") || cfg!(target_os = "macos");
 
 #[derive(Clone, Debug, Deserialize)]
 pub struct LauncherManifest {
     pub version: String,
     pub download_url: String,
     pub size: u64,
-    #[cfg_attr(target_os = "macos", allow(dead_code))]
     pub sha256: String,
     #[serde(default)]
     pub changelog: String,
@@ -46,7 +45,7 @@ pub struct LauncherUpdateStatus {
     pub supported: bool,
 }
 
-#[cfg(any(windows, target_os = "linux"))]
+#[cfg(any(windows, target_os = "linux", target_os = "macos"))]
 #[derive(Clone, Debug, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct LauncherUpdateEvent {
@@ -87,7 +86,13 @@ fn manifest_url(settings: &Settings) -> Result<String, String> {
     if base.is_empty() {
         return Err("В настройках не указан сайт сервера".into());
     }
-    let name = if cfg!(target_os = "linux") { "launcher_manifest_linux.json" } else { "launcher_manifest.json" };
+    let name = if cfg!(target_os = "linux") {
+        "launcher_manifest_linux.json"
+    } else if cfg!(target_os = "macos") {
+        "launcher_manifest_macos.json"
+    } else {
+        "launcher_manifest.json"
+    };
     Ok(format!("{base}/{name}"))
 }
 
@@ -131,10 +136,26 @@ fn supported() -> bool {
     if crate::config::appimage_path().is_none() {
         return false;
     }
+    #[cfg(target_os = "macos")]
+    if app_bundle().is_none() {
+        return false;
+    }
     SUPPORTED
 }
 
-#[cfg(any(windows, target_os = "linux"))]
+/// The .app bundle containing the running executable.
+#[cfg(target_os = "macos")]
+fn app_bundle() -> Option<std::path::PathBuf> {
+    let mut path = std::env::current_exe().ok()?;
+    loop {
+        if path.extension().is_some_and(|ext| ext == "app") {
+            return Some(path);
+        }
+        path = path.parent()?.to_path_buf();
+    }
+}
+
+#[cfg(any(windows, target_os = "linux", target_os = "macos"))]
 fn emit(app: &AppHandle, kind: &str, percent: f64, message: impl Into<String>) {
     let _ = app.emit(
         "launcher-update",
@@ -146,7 +167,7 @@ fn emit(app: &AppHandle, kind: &str, percent: f64, message: impl Into<String>) {
     );
 }
 
-#[cfg(any(windows, target_os = "linux"))]
+#[cfg(any(windows, target_os = "linux", target_os = "macos"))]
 pub async fn install(app: &AppHandle, settings: &Settings) -> Result<(), String> {
     // В один .part не должны одновременно писать два вызова обновления.
     static UPDATING: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
@@ -185,19 +206,35 @@ pub async fn install(app: &AppHandle, settings: &Settings) -> Result<(), String>
     if !supported() {
         return Err("Автообновление доступно только для AppImage-версии лаунчера".into());
     }
-    let current = crate::config::launcher_path().ok_or_else(|| "Не удалось найти файл лаунчера".to_string())?;
-    let parent = current
-        .parent()
-        .ok_or_else(|| "У EXE лаунчера нет родительской папки".to_string())?;
-
-    // Проверяем, что рядом с лаунчером можно писать: иначе helper не сможет
-    // заменить EXE после выхода.
-    let probe = parent.join(format!(".forever-launcher-write-{}", std::process::id()));
-    std::fs::write(&probe, b"forever")
-        .map_err(|error| format!("Нет прав на запись в папку лаунчера {}: {error}", parent.display()))?;
-    let _ = std::fs::remove_file(&probe);
-
-    let temporary = download::partial_path(&current, &manifest.sha256);
+    #[cfg(target_os = "macos")]
+    let (temporary, bundle, update_dir) = {
+        let bundle = app_bundle().ok_or_else(|| "Лаунчер запущен не из .app".to_string())?;
+        let parent = bundle
+            .parent()
+            .ok_or_else(|| "У .app нет родительской папки".to_string())?;
+        let probe = parent.join(format!(".forever-launcher-write-{}", std::process::id()));
+        std::fs::write(&probe, b"forever")
+            .map_err(|error| format!("Нет прав на запись в папку лаунчера {}: {error}", parent.display()))?;
+        let _ = std::fs::remove_file(&probe);
+        let update_dir = crate::config::config_dir().join("updates");
+        std::fs::create_dir_all(&update_dir)
+            .map_err(|error| format!("Не удалось создать папку обновлений: {error}"))?;
+        let temporary = update_dir.join(format!(".launcher-{}.part", manifest.sha256));
+        (temporary, bundle, update_dir)
+    };
+    #[cfg(not(target_os = "macos"))]
+    let (current, temporary) = {
+        let current = crate::config::launcher_path().ok_or_else(|| "Не удалось найти файл лаунчера".to_string())?;
+        let parent = current
+            .parent()
+            .ok_or_else(|| "У EXE лаунчера нет родительской папки".to_string())?;
+        let probe = parent.join(format!(".forever-launcher-write-{}", std::process::id()));
+        std::fs::write(&probe, b"forever")
+            .map_err(|error| format!("Нет прав на запись в папку лаунчера {}: {error}", parent.display()))?;
+        let _ = std::fs::remove_file(&probe);
+        let temporary = download::partial_path(&current, &manifest.sha256);
+        (current, temporary)
+    };
 
     let client = reqwest::Client::builder()
         .user_agent("ForeverAI-Launcher")
@@ -213,15 +250,32 @@ pub async fn install(app: &AppHandle, settings: &Settings) -> Result<(), String>
     download::download(&client, &manifest, &temporary, download::POLICY,
         |kind, percent, message| emit(app, kind, percent, message)).await?;
     // Даже при ошибке установки проверенная загрузка остаётся для следующего запуска.
+    #[cfg(target_os = "macos")]
+    {
+        let extracted = update_dir.join(format!("extracted-{}", manifest.version));
+        let _ = std::fs::remove_dir_all(&extracted);
+        let status = std::process::Command::new("ditto")
+            .args(["-x", "-k"])
+            .arg(&temporary)
+            .arg(&extracted)
+            .status()
+            .map_err(|error| format!("Не удалось распаковать обновление: {error}"))?;
+        if !status.success() {
+            return Err("ditto не смог распаковать обновление лаунчера".into());
+        }
+        let new_app = std::fs::read_dir(&extracted)
+            .map_err(|error| format!("Не удалось прочитать обновление: {error}"))?
+            .flatten()
+            .map(|entry| entry.path())
+            .find(|path| path.extension().is_some_and(|ext| ext == "app"))
+            .ok_or_else(|| "В архиве обновления нет .app".to_string())?;
+        spawn_replacer(&bundle, &new_app, &temporary, &extracted)?;
+    }
+    #[cfg(not(target_os = "macos"))]
     spawn_replacer(&current, &temporary)?;
     emit(app, "done", 100.0, "Обновление загружено, лаунчер перезапустится");
     app.exit(0);
     Ok(())
-}
-
-#[cfg(target_os = "macos")]
-pub async fn install(_app: &AppHandle, _settings: &Settings) -> Result<(), String> {
-    Err("Автообновление лаунчера доступно в Windows- и Linux-версии".into())
 }
 
 /// Linux: the running AppImage is replaced in place (its mount keeps the old inode), then the new one is started.
@@ -241,6 +295,51 @@ fn spawn_replacer(current: &Path, new: &Path) -> Result<(), String> {
         .stderr(Stdio::null())
         .spawn()
         .map_err(|error| format!("Обновление установлено, но перезапуск не удался: {error}"))?;
+    Ok(())
+}
+
+/// macOS: wait for this process to exit, replace the .app bundle and open it again.
+#[cfg(target_os = "macos")]
+fn spawn_replacer(current: &Path, new: &Path, archive: &Path, extracted: &Path) -> Result<(), String> {
+    use std::os::unix::fs::PermissionsExt;
+    use std::process::Stdio;
+
+    let script = extracted.with_extension("sh");
+    let body = r#"#!/bin/sh
+while kill -0 "$FOREVER_PID" 2>/dev/null; do sleep 0.2; done
+rm -rf "$FOREVER_OLD.forever-old"
+mv "$FOREVER_OLD" "$FOREVER_OLD.forever-old" || exit 1
+if ! /usr/bin/ditto "$FOREVER_NEW" "$FOREVER_OLD"; then
+  rm -rf "$FOREVER_OLD"
+  mv "$FOREVER_OLD.forever-old" "$FOREVER_OLD"
+  exit 1
+fi
+rm -rf "$FOREVER_OLD.forever-old"
+if [ "$FOREVER_PLAY" = "1" ]; then
+  /usr/bin/open "$FOREVER_OLD" --args --play
+else
+  /usr/bin/open "$FOREVER_OLD"
+fi
+rm -rf "$FOREVER_TMP" "$FOREVER_EXTRACTED"
+rm -f "$0"
+"#;
+    std::fs::write(&script, body).map_err(|error| format!("Не удалось создать helper обновления: {error}"))?;
+    std::fs::set_permissions(&script, std::fs::Permissions::from_mode(0o755))
+        .map_err(|error| format!("Не удалось сделать helper исполняемым: {error}"))?;
+    let restart_play = std::env::args().any(|arg| arg == "--play");
+    std::process::Command::new("/bin/sh")
+        .arg(&script)
+        .env("FOREVER_PID", std::process::id().to_string())
+        .env("FOREVER_OLD", current)
+        .env("FOREVER_NEW", new)
+        .env("FOREVER_TMP", archive)
+        .env("FOREVER_EXTRACTED", extracted)
+        .env("FOREVER_PLAY", if restart_play { "1" } else { "0" })
+        .stdin(Stdio::null())
+        .stdout(Stdio::null())
+        .stderr(Stdio::null())
+        .spawn()
+        .map_err(|error| format!("Не удалось запустить helper обновления: {error}"))?;
     Ok(())
 }
 

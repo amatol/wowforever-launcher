@@ -26,14 +26,14 @@ fn launcher_version() -> String {
     version
 }
 
-/// macOS: the key patch library loaded into the game copy (app/macos/keypatch.c), universal so that it fits the
-/// game whether it runs native or under Rosetta. Embedded in the launcher with include_bytes!.
+/// macOS (Apple Silicon): the key patch library loaded into the game copy
+/// (app/macos/keypatch.c), arm64 only. Embedded in the launcher with include_bytes!.
 fn build_keypatch() {
     let src = "../macos/keypatch.c";
     println!("cargo:rerun-if-changed={src}");
     let out = PathBuf::from(std::env::var("OUT_DIR").unwrap()).join("libforever_keypatch.dylib");
     let status = Command::new("clang")
-        .args(["-dynamiclib", "-O2", "-Wall", "-arch", "arm64", "-arch", "x86_64", "-mmacosx-version-min=11.0", "-o"])
+        .args(["-dynamiclib", "-O2", "-Wall", "-arch", "arm64", "-mmacosx-version-min=11.0", "-o"])
         .arg(&out)
         .arg(src)
         .status()
@@ -80,7 +80,9 @@ fn build_keypatch_linux() {
 fn main() {
     println!("cargo:rustc-env=FOREVER_LAUNCHER_VERSION={}", launcher_version());
     embed_ca();
-    if std::env::var("CARGO_CFG_TARGET_OS").as_deref() == Ok("macos") {
+    if std::env::var("CARGO_CFG_TARGET_OS").as_deref() == Ok("macos")
+        && std::env::var_os("FOREVER_CHECK_ONLY").is_none()
+    {
         build_keypatch();
     }
     if std::env::var("CARGO_CFG_TARGET_OS").as_deref() == Ok("linux") {
