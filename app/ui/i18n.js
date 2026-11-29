@@ -357,7 +357,7 @@ Object.assign(TEXTS.ru, {
   clientDone: 'Клиент обновлён',
   clientRestored: 'Клиент восстановлен',
   updateError: 'Ошибка восстановления: {e}',
-  clientNotice: 'Клиент требует восстановления. Нажмите «Восстановление клиента».',
+  clientNotice: 'Требуется обновление клиента. Нажмите «Обновить».',
   downloadClient: 'Скачать клиент',
   downloadClientHint: 'Выберите пустую папку для установки клиента — будет скачано около 54 ГБ.',
 });
@@ -375,7 +375,7 @@ Object.assign(TEXTS.en, {
   clientDone: 'Client updated',
   clientRestored: 'Client restored',
   updateError: 'Restore error: {e}',
-  clientNotice: 'The client needs to be restored. Click “Restore client”.',
+  clientNotice: 'A client update is required. Click “Update”.',
   downloadClient: 'Download client',
   downloadClientHint: 'Choose an empty folder for the client — about 54 GB will be downloaded.',
 });
