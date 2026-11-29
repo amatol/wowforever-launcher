@@ -37,6 +37,7 @@ static const char *KNOWN_KEYS[COUNT] = {
     "9E91586DD4B115AB0568B21959E181F6545910BC5E2F30B8975CA09D7BC3EFCE",
     "769C824A1DADD19AEEFA420414D1732DAF44537F98AA229FC5477BCA55F9D59A",
 };
+static const uint8_t EXPECTED_FLAGS[COUNT] = {1, 1, 1, 1, 1, 1, 1, 1, 0, 1, 1, 1};
 static const char *STOCK_PUBLIC_KEY = "02596F0D0C061A8B30745988FD72C59E29EC367FB0F341F28E0F08D037BAFC69";
 
 enum state { INVALID, ORIGINAL, PATCHED };
@@ -86,9 +87,8 @@ static enum state store_state(mach_vm_address_t array) {
         memcpy(&id, o, 4);
         if (id != (uint32_t)e + 1) return INVALID;
         int ok = memcmp(o + 4, keys[e], 32) == 0 || (e == group - 1 && memcmp(o + 4, new_key, 32) == 0);
-        // 71139 keeps the same region keys but changes the non-key flag/padding
-        // bytes; ids and all 12 keys identify the real store.
-        if (!ok) return INVALID;
+        // o[37] is uninitialised padding: not checked
+        if (!ok || o[36] != EXPECTED_FLAGS[e] || o[38] || o[39]) return INVALID;
     }
     return memcmp(raw + (group - 1) * ENTRY + 4, new_key, 32) == 0 ? PATCHED : ORIGINAL;
 }
