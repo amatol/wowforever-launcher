@@ -39,6 +39,27 @@ Mac, включая чистый запуск и обновление сущес
 Yandex-only, проверенный пакет можно готовить из CDN/Battle.net при сборке
 релиза, а игрокам отдавать с Яндекс Диска.
 
+## Сборка полного .app 71139 — 29.11.2026
+
+- BuildConfig `7a16decda3672d84db0d34d0784fda98`, install-манифест
+  `fa5c363109f3e524ea966e39e563956f`, encoding
+  `a66dd3b4fc8f564585d0ebe638d777e1`.
+- Из install-манифеста выбраны записи `OSX` без `CN` (вариант EU/US/KR/TW):
+  **53 файла**, 211 794 770 байт. Это `World of Warcraft.app` с
+  универсальным бинарником (x86_64 + arm64), Info.plist, ресурсами и
+  helper’ом WowVoiceProxy.
+- Часть мелких файлов отсутствует как отдельные объекты CDN. Они найдены
+  в архивах по EKey (`archive index`), извлечены range-запросами,
+  распакованы BLTE и проверены по CKey/размеру.
+- Полный набор выложен на нашем сервере:
+  `/srv/forever-launcher/files-71139-macos/World of Warcraft.app`.
+  Все 53 файла app и `.build.info` проверены по SHA-256.
+- Клиентский macOS-манифест: `manifest_macos.json` (`20261129-2`,
+  1678 файлов, 51 175 579 391 байт; Data с Яндекса, `.app` и `.build.info`
+  с нашего сервера), `client_build_macos.json` с `yandex.all_files: false`
+  и overlay из путей `.app`.
+- Проверка запуска на реальном Apple M ещё не выполнена.
+
 ## Сборка полного .app 71037 — 28.11.2026
 
 - BuildConfig `0acab1e6aa41b46165d2ca66853b417b`, install-манифест
