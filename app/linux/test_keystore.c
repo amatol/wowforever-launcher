@@ -22,11 +22,12 @@ int main(void) {
     }
     memcpy(raw + 7 * KEY_ENTRY + 4, server, 32);
     assert(keystore_state(raw, sizeof raw, keys, server, 8) == 2);
+    /* 71139 changes these non-key bytes; the 12 known keys still identify the store. */
     raw[36] = 0;
-    assert(!keystore_state(raw, sizeof raw, keys, server, 8));
+    assert(keystore_state(raw, sizeof raw, keys, server, 8) == 2);
     raw[36] = 1;
     raw[38] = 1;
-    assert(!keystore_state(raw, sizeof raw, keys, server, 8));
+    assert(keystore_state(raw, sizeof raw, keys, server, 8) == 2);
     raw[38] = 0;
     raw[4] ^= 1; /* Unknown keys may be diagnosed, never patched. */
     assert(!keystore_state(raw, sizeof raw, keys, server, 8));
@@ -38,6 +39,6 @@ int main(void) {
     memset(bad, '1', 64); bad[64] = 0; bad[1] = 'Z';
     assert(!decode_key(bad, server));
     assert(!decode_key("00", server));
-    puts("keystore tests passed (bounds, unknown keys, flags, hex, region group)");
+    puts("keystore tests passed (bounds, unknown keys, 71139 layout, hex, region group)");
     return 0;
 }

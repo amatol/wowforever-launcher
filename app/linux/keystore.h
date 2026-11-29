@@ -41,18 +41,19 @@ static inline int decode_key(const char *s, uint8_t key[32]) {
     return 1;
 }
 
-/* 0 invalid, 1 original, 2 already patched. The selected key is the only mutable field. */
+/* 0 invalid, 1 original, 2 already patched. The selected key is the only mutable field.
+ *
+ * Client 71139 keeps the same 12 region keys but changes the per-entry flag and
+ * padding bytes. The keys and ids are the strong identity of the store; do not
+ * reject the real store just because those non-key bytes changed. */
 static inline int keystore_state(const uint8_t *raw, size_t len, const uint8_t keys[KEY_COUNT][32],
                           const uint8_t replacement[32], unsigned group) {
-    static const uint8_t flags[KEY_COUNT] = {1,1,1,1,1,1,1,1,0,1,1,1};
     if (len < KEY_BLOCK || group < 2 || group > 12 || group == 9) return 0;
     for (unsigned e = 0; e < KEY_COUNT; ++e) {
         const uint8_t *p = raw + e * KEY_ENTRY;
         if (p[0] != e + 1 || p[1] || p[2] || p[3]) return 0;
         if (memcmp(p + 4, keys[e], 32) &&
             (e != group - 1 || memcmp(p + 4, replacement, 32))) return 0;
-        /* Byte 37 is uninitialised padding in the existing Windows client. */
-        if (p[36] != flags[e] || p[38] || p[39]) return 0;
     }
     return memcmp(raw + (group - 1) * KEY_ENTRY + 4, replacement, 32) ? 1 : 2;
 }
