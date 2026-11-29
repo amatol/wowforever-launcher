@@ -463,7 +463,7 @@ async function runUpdate(prefix, command, startKey) {
   }
 }
 
-async function runVerify() {
+async function runRestore() {
   if (updating) return;
   if (!confirm(t('clientRestoreConfirm'))) return;
   updating = true;
@@ -474,7 +474,7 @@ async function runVerify() {
   $('client-notice').textContent = t('clientRestoringStart');
   $('client-notice').hidden = false;
   try {
-    await invoke('verify_client');
+    await invoke('restore_client');
   } catch (e) {
     $('update-detail').textContent = t('updateError', { e });
     toast(t('updateError', { e }));
@@ -761,7 +761,7 @@ $('scrim').addEventListener('click', closeSettings);
 $('pick-prefix').addEventListener('click', () => pick($('s-prefix'), t('pickPrefix')));
 document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && !$('settings').hidden) closeSettings(); });
 
-$('check-client').addEventListener('click', runVerify);
+$('restore-client').addEventListener('click', runRestore);
 $('launcher-update-btn').addEventListener('click', installLauncherUpdate);
 listen('client', ({ payload }) => handleUpdateEvent(payload));
 listen('launcher-update', ({ payload }) => handleLauncherUpdateEvent(payload));

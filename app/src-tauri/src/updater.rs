@@ -529,8 +529,10 @@ pub async fn update_client(app: &AppHandle, settings: &Settings) -> Result<(), S
     update_client_inner(app, settings, false).await
 }
 
-/// Полная проверка: SHA-256 каждого файла и восстановление несовпавших.
-pub async fn verify_client(app: &AppHandle, settings: &Settings) -> Result<(), String> {
+/// Восстановление клиента: всегда берёт актуальный манифест с сервера,
+/// проверяет SHA-256 всех файлов и обновляет клиент до последней сборки.
+/// Совпадающие файлы не скачиваются.
+pub async fn restore_client(app: &AppHandle, settings: &Settings) -> Result<(), String> {
     update_client_inner(app, settings, true).await
 }
 
@@ -579,7 +581,7 @@ async fn update_client_inner(
         let relative = safe_relative(&file.path)?;
         let path = root.join(&relative);
         let matches = if full {
-            // Проверка клиента хеширует весь набор, включая data.*, даже если
+            // Восстановление хеширует весь набор, включая data.*, даже если
             // для обычного обновления достаточно проверять только наличие.
             let path = path.clone();
             let size = file.size;
@@ -635,7 +637,7 @@ async fn update_client_inner(
             }
         }
     }
-    // Проверка клиента ничего не заменяет целиком: каждый отличающийся файл
+    // Восстановление ничего не заменяет целиком: каждый отличающийся файл
     // скачивается отдельно с Яндекс Диска.
     let has_stale = manifest
         .removed_files
@@ -644,7 +646,7 @@ async fn update_client_inner(
         .any(|path| safe_relative(path).map(|value| root.join(value).exists()).unwrap_or(false));
 
     if entries.is_empty() && local == manifest.version && !has_stale {
-        let message = if full { "Проверка завершена: все файлы клиента совпадают" } else { "Клиент уже обновлён" };
+        let message = if full { "Восстановление завершено: клиент уже актуален" } else { "Клиент уже обновлён" };
         emit(app, "client", done_event(0, 0, 0, 0, message));
         return Ok(());
     }
@@ -659,7 +661,7 @@ async fn update_client_inner(
         }
     }
     record_client_state(&root, &manifest)?;
-    let message = if full { "Проверка клиента завершена" } else { "Клиент обновлён" };
+    let message = if full { "Восстановление клиента завершено" } else { "Клиент обновлён" };
     emit(app, "client", done_event(0, 0, 0, 0, message));
     Ok(())
 }
@@ -807,7 +809,7 @@ async fn replace_client_bundle(
     // Это только созданные нами служебные папки, не пользовательские каталоги.
     if had_data { let _ = std::fs::remove_dir_all(&backup); }
     let _ = std::fs::remove_dir_all(&stage);
-    emit(app, "client", done_event(0, 0, 0, 0, "Полный набор клиента обновлён"));
+    emit(app, "client", done_event(0, 0, 0, 0, "Клиент восстановлен до актуальной версии"));
     Ok(())
 }
 
