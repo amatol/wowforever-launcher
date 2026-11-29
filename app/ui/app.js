@@ -8,6 +8,7 @@ let draft = null;      // settings being edited in the drawer
 let toastTimer = 0;
 let clientStatus = null;
 let updating = false;
+let restoring = false;
 let launcherUpdate = null;
 let launcherUpdating = false;
 let clientReady = true;
@@ -338,7 +339,7 @@ function handleUpdateEvent(payload) {
   }
   const progressKey = 'clientProgress';
   const startKey = 'clientStarting';
-  const doneKey = 'clientDone';
+  const doneKey = restoring ? 'clientRestored' : 'clientDone';
   if (payload.kind === 'start') {
     lastClientLogPercent = -1;
     const startDetail = payload.message || t(startKey);
@@ -467,6 +468,7 @@ async function runRestore() {
   if (updating) return;
   if (!confirm(t('clientRestoreConfirm'))) return;
   updating = true;
+  restoring = true;
   updatePlayButton();
   $('update-progress').hidden = false;
   $('update-bar').style.width = '0%';
@@ -480,6 +482,7 @@ async function runRestore() {
     toast(t('updateError', { e }));
   } finally {
     updating = false;
+    restoring = false;
     updatePlayButton();
     refreshClientStatus();
   }
