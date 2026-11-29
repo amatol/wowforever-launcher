@@ -396,6 +396,7 @@ function handleUpdateEvent(payload) {
     return;
   }
   if (payload.kind === 'done') {
+    restoring = false;
     log(t(doneKey));
     $('update-bar').style.width = '100%';
     $('update-detail').textContent = t(doneKey);
@@ -478,11 +479,11 @@ async function runRestore() {
   try {
     await invoke('restore_client');
   } catch (e) {
+    restoring = false;
     $('update-detail').textContent = t('updateError', { e });
     toast(t('updateError', { e }));
   } finally {
     updating = false;
-    restoring = false;
     updatePlayButton();
     refreshClientStatus();
   }
