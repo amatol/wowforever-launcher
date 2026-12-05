@@ -39,6 +39,30 @@ Mac, включая чистый запуск и обновление сущес
 Yandex-only, проверенный пакет можно готовить из CDN/Battle.net при сборке
 релиза, а игрокам отдавать с Яндекс Диска.
 
+## Сборка полного .app 71309 — 05.12.2026
+
+- BuildConfig `666c7832e5a35439957638c4004bca20`, CDNConfig
+  `4fd519f688cc64c35a189bcf4f52eb1c`, install-манифест
+  `8d6ae886f6df6a554f1e57fa61d8b273`, encoding
+  `a5b7930ab6f17061ae40121f7dae05b6`.
+- Из install-манифеста выбраны записи `OSX` (EU, без Windows):
+  **54 файла**, 220 820 370 байт. 47 файлов совпали с 71139 по MD5;
+  изменились 7: основной бинарник, `Info.plist`, `CodeResources`,
+  `WowVoiceProxy`, `libdiscord_partner_sdk.dylib`, `libvivoxsdk.dylib`
+  и новый `libenvsdk.dylib`.
+- Четыре крупных файла скачаны с `data` как отдельные BLTE-объекты.
+  Три архивных файла (`CodeResources`, `Info.plist`, `WowVoiceProxy`)
+  найдены в data-архиве `66754e2b7a357ad1d9529459159b6655` по EKey
+  через `archive index`, извлечены range-запросами и распакованы BLTE.
+  Все 54 файла проверены по CKey/MD5 и размеру из install-манифеста.
+- Полный набор выложен на нашем сервере:
+  `/srv/forever-launcher/files-71309-macos/World of Warcraft.app`.
+- Клиентский macOS-манифест: `manifest_macos.json` (`20261205-2`,
+  1699 файлов, 51 267 459 554 байта; Data с Яндекса, `.app` и
+  `.build.info` с нашего сервера), `client_build_macos.json` с
+  `yandex.all_files: false` и overlay из путей `.app`.
+- Проверка запуска на реальном Apple M ещё не выполнена.
+
 ## Сборка полного .app 71139 — 29.11.2026
 
 - BuildConfig `7a16decda3672d84db0d34d0784fda98`, install-манифест
