@@ -166,11 +166,12 @@ PROTON=/path/to/proton xvfb-run -a python3 app/linux/test_proton.py
   "date": "2026-11-12",
   "summary": "Краткое описание для главного экрана и карточек",
   "text": "Полный текст новости.\n\nАбзацы разделяются пустой строкой.",
-  "image": "https://forever.mmolabs.ru/news/1.jpg"
+  "image": "https://forever.mmolabs.ru/launcher/news/2026-11-20.png"
 }
 ```
 
-`tag`, `date`, `summary`, `text`, `image` необязательны. Если `summary` нет,
+`tag`, `date`, `summary`, `text`, `image` необязательны. Иллюстрации —
+PNG 16:9, 1280×720. Если `summary` нет,
 на главном экране показывается первый абзац `text`. Относительные ссылки на
 картинку склеиваются с адресом сайта. Файл лежит в
 `/srv/forever-launcher/news.json` (и в
