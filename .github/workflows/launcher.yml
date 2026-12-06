@@ -44,7 +44,8 @@ jobs:
           fi
           # Cargo/Tauri требуют semver; t делает идентификатор допустимым
           # даже для времени с ведущим нулём (00:05 → t0005).
-          semver="${version:0:4}.${version:4:2}.${version:6:2}-t${version:8:4}"
+          # Cargo/Tauri reject leading zeroes in numeric semver components.
+          semver="${version:0:4}.$((10#${version:4:2})).$((10#${version:6:2}))-t${version:8:4}"
           echo "version=$version" >> "$GITHUB_OUTPUT"
           echo "semver=$semver" >> "$GITHUB_OUTPUT"
 

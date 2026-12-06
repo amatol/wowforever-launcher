@@ -13,17 +13,35 @@ fn launcher_version() -> String {
         Ok(value) if !value.trim().is_empty() => value,
         _ => std::env::var("CARGO_PKG_VERSION").expect("CARGO_PKG_VERSION"),
     };
-    let version: String = raw
-        .trim()
-        .trim_start_matches('v')
-        .chars()
-        .filter(|c| c.is_ascii_digit())
-        .collect();
-    assert!(
-        version.len() == 12,
-        "версия лаунчера должна быть YYYYMMDDHHMM (или semver 2026.11.26-t1403), получено {raw}"
-    );
-    version
+    let value = raw.trim().trim_start_matches('v');
+    if value.len() == 12 && value.chars().all(|c| c.is_ascii_digit()) {
+        return value.to_string();
+    }
+    // Cargo/Tauri semver cannot have leading zeroes in numeric components,
+    // so scripts/set-version.sh writes 2026.12.6-t1919 for 6 December.
+    // Rebuild the 12-digit YYYYMMDDHHMM form from its components here.
+    if let Some((core, time)) = value.split_once("-t") {
+        let mut parts = core.split('.');
+        let (Some(year), Some(month), Some(day), None) =
+            (parts.next(), parts.next(), parts.next(), parts.next())
+        else {
+            panic!("версия лаунчера должна быть YYYYMMDDHHMM или semver, получено {raw}");
+        };
+        let parsed = (|| {
+            Some((
+                year.parse::<u32>().ok()?,
+                month.parse::<u32>().ok()?,
+                day.parse::<u32>().ok()?,
+                time.parse::<u32>().ok()?,
+            ))
+        })();
+        if let Some((year, month, day, time)) = parsed {
+            if (1..=12).contains(&month) && (1..=31).contains(&day) && time < 10_000 {
+                return format!("{year:04}{month:02}{day:02}{time:04}");
+            }
+        }
+    }
+    panic!("версия лаунчера должна быть YYYYMMDDHHMM (или semver 2026.11.26-t1403), получено {raw}");
 }
 
 /// macOS (Apple Silicon): the key patch library loaded into the game copy

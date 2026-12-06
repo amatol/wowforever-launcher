@@ -110,17 +110,19 @@ PROTON=/path/to/proton xvfb-run -a python3 app/linux/test_proton.py
 
 ## macOS (Apple Silicon)
 
-Сборка **только arm64** для Apple M. GitHub Actions job `macos` собирает
-`Forever AI.app`, DMG и ZIP для самообновления.
+Сборка **только arm64** для Apple M. macOS официально поддерживается:
+лаунчер и клиент обновляются так же, как на Windows и SteamOS. GitHub
+Actions job `macos` собирает `Forever AI.app`, DMG и ZIP для
+самообновления.
 
 - Установка: `~/Applications/World of Warcraft/_forever_`; внутри лежат
   `World of Warcraft.app`, `Data` и `.build.info`.
 - `Data` скачивается с Яндекс Диска, а сама `World of Warcraft.app` — с
-  нашего сервера (`/launcher/files-71139-macos/`). Используются отдельные
+  нашего сервера (`/launcher/files-71309-macos/`). Используются отдельные
   `manifest_macos.json` и `client_build_macos.json`.
 - «Восстановление клиента» всегда берёт актуальный манифест, сверяет и
   Data, и файлы `.app`; отличающиеся файлы скачиваются из соответствующего
-  источника. Сейчас актуальная сборка — 1.60.1.71139.
+  источника. Сейчас актуальная сборка — 1.60.1.71309.
 - Самообновление лаунчера: ZIP из `launcher_manifest_macos.json`. После
   выхода лаунчера helper ждёт завершения процесса, заменяет `.app` через
   `ditto` и снова открывает его. Нужны права на запись в папку с `.app`.

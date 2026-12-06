@@ -18,8 +18,9 @@ if ! [[ "$VERSION" =~ ^[0-9]{12}$ ]]; then
 fi
 
 YEAR="${VERSION:0:4}"
-MONTH="${VERSION:4:2}"
-DAY="${VERSION:6:2}"
+# Cargo/Tauri reject leading zeroes in numeric semver components (06 → 6).
+MONTH="$((10#${VERSION:4:2}))"
+DAY="$((10#${VERSION:6:2}))"
 TIME="${VERSION:8:4}"
 SEMVER="${YEAR}.${MONTH}.${DAY}-t${TIME}"
 
