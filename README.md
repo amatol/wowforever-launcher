@@ -170,8 +170,8 @@ PROTON=/path/to/proton xvfb-run -a python3 app/linux/test_proton.py
 }
 ```
 
-`tag`, `date`, `summary`, `text`, `image` необязательны. Иллюстрации —
-PNG 16:9, 1280×720. Если `summary` нет,
+`tag`, `date`, `summary`, `text` необязательны. Для каждой новой новости
+`image` обязателен; иллюстрации — PNG 16:9, 1280×720. Если `summary` нет,
 на главном экране показывается первый абзац `text`. Относительные ссылки на
 картинку склеиваются с адресом сайта. Файл лежит в
 `/srv/forever-launcher/news.json` (и в
