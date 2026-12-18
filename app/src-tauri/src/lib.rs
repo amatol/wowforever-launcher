@@ -356,7 +356,7 @@ async fn start(app: &AppHandle, settings: Settings) -> Result<(), String> {
     }
     emit(app, "step", t("step_connecting"));
     let api = api::Api::new(&settings.server).await?;
-    let login = match api.launcher_login(&session.token).await {
+    let login = match api.launcher_play(&session.token).await {
         Err(e) if e == "expired" => {
             Session::clear();
             return Err(t("session_expired").into());
@@ -383,12 +383,28 @@ async fn start(app: &AppHandle, settings: Settings) -> Result<(), String> {
     .await
     .map_err(|e| e.to_string())??;
     emit(app, "log", format!("Портал: {}", settings.server.portal));
-    launch(app, settings).await
+    launch(app, settings, session.token).await
+}
+
+/// Tells bnetserver that the in-memory key store now carries the server key, so the
+/// world connection waiting on `launcher/play` can send EnterEncryptedMode safely.
+fn notify_key_ready(app: &AppHandle, server: config::Server, token: String) {
+    let app = app.clone();
+    tauri::async_runtime::spawn(async move {
+        let result = match api::Api::new(&server).await {
+            Ok(api) => api.launcher_ready(&token).await,
+            Err(e) => Err(e),
+        };
+        match result {
+            Ok(()) => emit(&app, "log", "Key ready: server notified"),
+            Err(e) => emit(&app, "log", format!("Key ready: server notification failed: {e}")),
+        }
+    });
 }
 
 /// macOS: re-signed copy of the game with keypatch.dylib, followed through the library's log.
 #[cfg(target_os = "macos")]
-async fn launch(app: &AppHandle, settings: Settings) -> Result<(), String> {
+async fn launch(app: &AppHandle, settings: Settings, token: String) -> Result<(), String> {
     let (a, s) = (app.clone(), settings.clone());
     let copy = tokio::task::spawn_blocking(move || macos::prepare_copy(&s, |m| emit(&a, "step", m)))
         .await
@@ -396,9 +412,15 @@ async fn launch(app: &AppHandle, settings: Settings) -> Result<(), String> {
     emit(app, "step", t("step_launching"));
     let (child, log) = macos::spawn(&settings, &copy)?;
     let app = app.clone();
+    let server = settings.server.clone();
     std::thread::spawn(move || {
         emit(&app, "running", t("running"));
-        match macos::watch(child, &log, |kind, m| emit(&app, kind, m)) {
+        match macos::watch(child, &log, |kind, m| {
+            if kind == "ready" {
+                notify_key_ready(&app, server.clone(), token.clone());
+            }
+            emit(&app, kind, m);
+        }) {
             Ok(()) => emit(&app, "closed", t("closed")),
             Err(e) => emit(&app, "error", e),
         }
@@ -409,14 +431,20 @@ async fn launch(app: &AppHandle, settings: Settings) -> Result<(), String> {
 
 /// SteamOS: the PE helper owns the game process inside the selected prefix.
 #[cfg(target_os = "linux")]
-async fn launch(app: &AppHandle, settings: Settings) -> Result<(), String> {
+async fn launch(app: &AppHandle, settings: Settings, token: String) -> Result<(), String> {
     emit(app, "step", t("step_launching"));
     let launch = game::spawn(&settings)?;
     emit(app, "log", format!("SteamOS keypatch: {}", launch.log.display()));
     emit(app, "log", format!("Proton: {}", launch.runner_log.display()));
     let app = app.clone();
+    let server = settings.server.clone();
     std::thread::spawn(move || {
-        if steamos::watch(launch, |kind, message| emit(&app, kind, message)) {
+        if steamos::watch(launch, |kind, message| {
+            if kind == "ready" {
+                notify_key_ready(&app, server.clone(), token.clone());
+            }
+            emit(&app, kind, message);
+        }) {
             app.state::<AppState>().playing.store(false, Ordering::SeqCst);
         }
     });
@@ -424,11 +452,12 @@ async fn launch(app: &AppHandle, settings: Settings) -> Result<(), String> {
 }
 
 #[cfg(windows)]
-async fn launch(app: &AppHandle, settings: Settings) -> Result<(), String> {
+async fn launch(app: &AppHandle, settings: Settings, token: String) -> Result<(), String> {
     emit(app, "step", t("step_launching"));
     let patcher = patcher::Patcher::new(&settings.server.public_key, settings.server.region_group)?;
     let mut child = game::spawn(&settings)?;
     let app = app.clone();
+    let server = settings.server.clone();
     std::thread::spawn(move || {
         // reap the started process (on Linux it is umu-run / gamescope, which may exit early)
         let child_pid = child.id();
@@ -448,7 +477,10 @@ async fn launch(app: &AppHandle, settings: Settings) -> Result<(), String> {
                     },
                     |ev| match ev {
                         patcher::Event::Log(m) => emit(&app, "log", m),
-                        patcher::Event::Ready => emit(&app, "ready", t("ready")),
+                        patcher::Event::Ready => {
+                            emit(&app, "ready", t("ready"));
+                            notify_key_ready(&app, server.clone(), token.clone());
+                        }
                         patcher::Event::Closed => {}
                     },
                 );

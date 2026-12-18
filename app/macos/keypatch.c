@@ -152,7 +152,8 @@ static void *watch(void *arg) {
         if (store) {
             switch (store_state(store)) {
             case PATCHED:
-                sleep(2);
+                // The client can restore its stock key on each new login attempt.
+                usleep(50 * 1000);
                 break;
             case ORIGINAL:
                 if (patch(store)) {
@@ -183,10 +184,10 @@ static void *watch(void *arg) {
                 say("waiting for the key store...");
                 said_waiting = 1;
             }
-            usleep(500 * 1000);
+            usleep(100 * 1000);
         } else {
             say("%d key stores at once: waiting", n);
-            usleep(500 * 1000);
+            usleep(100 * 1000);
         }
     }
     return NULL;

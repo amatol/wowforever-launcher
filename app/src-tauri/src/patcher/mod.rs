@@ -342,7 +342,9 @@ impl Patcher {
             }
             if let Some(array) = store {
                 match self.state(mem.as_ref(), array) {
-                    State::Patched => std::thread::sleep(Duration::from_secs(2)),
+                    // The client can restore its stock key on every new login attempt; poll promptly so
+                    // the server's EnterEncryptedMode wait still ends with our key in place.
+                    State::Patched => std::thread::sleep(Duration::from_millis(50)),
                     State::Original => match self.patch(mem.as_ref(), array) {
                         Ok(()) => {
                             emit(Event::Log(t("key_restored").into()));
@@ -454,6 +456,56 @@ mod structural_tests {
         }
         fn alive(&self) -> bool { true }
         fn pid(&self) -> u32 { 1 }
+    }
+
+    #[test]
+    fn restored_key_is_repatched_promptly() {
+        use std::sync::atomic::{AtomicBool, Ordering};
+        use std::sync::{mpsc, Arc, Mutex};
+
+        #[derive(Clone)]
+        struct SharedMem {
+            raw: Arc<Mutex<Vec<u8>>>,
+            alive: Arc<AtomicBool>,
+        }
+        impl Memory for SharedMem {
+            fn regions(&self) -> Vec<(u64, u64)> { vec![(0x1000, 0x1000 + self.raw.lock().unwrap().len() as u64)] }
+            fn read(&self, addr: u64, len: usize) -> Option<Vec<u8>> {
+                let start = addr.checked_sub(0x1000)? as usize;
+                self.raw.lock().unwrap().get(start..start + len).map(|s| s.to_vec())
+            }
+            fn write(&self, addr: u64, data: &[u8]) -> bool {
+                let start = match (addr.checked_sub(0x1000), data.len()) { (Some(s), len) => s as usize..s as usize + len, _ => return false };
+                match self.raw.lock().unwrap().get_mut(start) { Some(s) => { s.copy_from_slice(data); true } None => false }
+            }
+            fn alive(&self) -> bool { self.alive.load(Ordering::SeqCst) }
+            fn pid(&self) -> u32 { 1 }
+        }
+
+        let mut raw = vec![0u8; BLOCK];
+        for e in 0..COUNT {
+            let o = e * ENTRY;
+            raw[o..o + 4].copy_from_slice(&(e as u32 + 1).to_le_bytes());
+            raw[o + 4..o + 36].copy_from_slice(&hex32(KNOWN_KEYS[e]).unwrap());
+            raw[o + 36] = EXPECTED_FLAGS[e];
+        }
+        let original = raw.clone();
+        let mem = SharedMem { raw: Arc::new(Mutex::new(raw)), alive: Arc::new(AtomicBool::new(true)) };
+        let patcher = Patcher::new("02596F0D0C061A8B30745988FD72C59E29EC367FB0F341F28E0F08D037BAFC69", 8).unwrap();
+        let (tx, rx) = mpsc::channel();
+        let watcher_mem = mem.clone();
+        let thread = std::thread::spawn(move || {
+            patcher.watch(Box::new(mem), |_| None, |ev| {
+                if matches!(ev, Event::Ready) { let _ = tx.send(std::time::Instant::now()); }
+            });
+        });
+        rx.recv_timeout(Duration::from_secs(2)).expect("initial key patch");
+        let restored_at = std::time::Instant::now();
+        *watcher_mem.raw.lock().unwrap() = original;
+        rx.recv_timeout(Duration::from_secs(2)).expect("restored key patch");
+        assert!(restored_at.elapsed() < Duration::from_millis(600), "re-patch took {:?}", restored_at.elapsed());
+        watcher_mem.alive.store(false, Ordering::SeqCst);
+        thread.join().unwrap();
     }
 
     #[test]

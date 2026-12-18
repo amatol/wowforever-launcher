@@ -436,6 +436,7 @@ int WINAPI wWinMain(HINSTANCE instance, HINSTANCE previous, LPWSTR command_line,
                 record("WARN", "pid=%lu key store changed; rescanning", c->pid);
                 c->store = 0;
                 c->ready = 0;
+                c->next_scan = GetTickCount64();
             }
             if (!c->store) c->store = probe_candidates(c);
             if (!c->store && GetTickCount64() >= c->next_scan) {
@@ -447,7 +448,7 @@ int WINAPI wWinMain(HINSTANCE instance, HINSTANCE previous, LPWSTR command_line,
             }
             if (c->store && state != 2) c->ready = 0;
             if (c->store && !c->ready && GetTickCount64() >= c->next_patch) {
-                c->next_patch = GetTickCount64() + 250;
+                c->next_patch = GetTickCount64() + 50;
                 if (patch_store(c->handle, c->store)) {
                     record("READY", "pid=%lu group=%u address=%llx verified=1", c->pid, group,
                            (unsigned long long)c->store);

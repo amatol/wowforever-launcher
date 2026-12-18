@@ -110,13 +110,42 @@ impl Api {
         serde_json::from_str(&text).map_err(|_| tf("remember_refused", &[&status]))
     }
 
-    /// Exchanges the launcher token for a fresh login ticket. Err("expired") when the token is no longer valid.
-    pub async fn launcher_login(&self, token: &str) -> Result<LauncherLogin> {
-        let (status, text) = self.post("/launcher/login/", None, Some(token)).await?;
+    async fn launcher_login_response(&self, path: &str, token: &str) -> Result<LauncherLogin> {
+        let (status, text) = self.post(path, None, Some(token)).await?;
         match status {
             200 => serde_json::from_str(&text).map_err(|_| t("unexpected_answer").into()),
             401 => Err("expired".into()),
             403 => Err(t("banned").into()),
+            _ => Err(tf("server_error", &[&status])),
+        }
+    }
+
+    /// Exchanges the launcher token for a fresh login ticket. Err("expired") when the token is no longer valid.
+    pub async fn launcher_login(&self, token: &str) -> Result<LauncherLogin> {
+        self.launcher_login_response("/launcher/login/", token).await
+    }
+
+    /// Like `launcher_login`, and asks bnetserver to hold the realm's encrypted-mode
+    /// packet until the key patch reports ready. Falls back to `/launcher/login/` on
+    /// older servers that do not implement `/launcher/play/`.
+    pub async fn launcher_play(&self, token: &str) -> Result<LauncherLogin> {
+        let (status, text) = self.post("/launcher/play/", None, Some(token)).await?;
+        if status == 404 {
+            return self.launcher_login(token).await;
+        }
+        match status {
+            200 => serde_json::from_str(&text).map_err(|_| t("unexpected_answer").into()),
+            401 => Err("expired".into()),
+            403 => Err(t("banned").into()),
+            _ => Err(tf("server_error", &[&status])),
+        }
+    }
+
+    /// Tells bnetserver that the game process has the server key in place.
+    pub async fn launcher_ready(&self, token: &str) -> Result<()> {
+        let (status, _) = self.post("/launcher/ready/", None, Some(token)).await?;
+        match status {
+            200 | 404 => Ok(()),
             _ => Err(tf("server_error", &[&status])),
         }
     }
