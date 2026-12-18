@@ -48,13 +48,13 @@ TMPDIR=/var/tmp cargo build --release --target x86_64-pc-windows-gnu
 
 ## GitHub Actions
 
-Workflow: `.github/workflows/launcher.yml` (Windows only).
+Workflow: `.github/workflows/launcher.yml` (Windows, SteamOS AppImage и macOS arm64).
 
 1. Запушьте репозиторий в `https://github.com/amatol/wowforever-launcher`.
 2. Откройте **Actions → Launcher → Run workflow**.
 3. Укажите версию `YYYYMMDDHHMM`, например `202611261403`, и запустите.
    Пустое поле означает текущее время Europe/Moscow и сборку без релиза.
-4. Через ~10–15 минут появится релиз `v202611261403` с NSIS-установщиком.
+4. Через ~10–15 минут появится релиз `v202611261403` с EXE, NSIS-установщиком, AppImage и macOS ZIP/DMG.
 
 Публичный CA уже лежит в `app/src-tauri/resources/forever_root_ca.crt`.
 Переменные репозитория не обязательны: адрес, мир и сайт заданы по умолчанию
