@@ -20,6 +20,7 @@ let autoPlayActive = false;
 let autoPlayStarted = false;
 let autoPlayLaunched = false;
 let lastClientLogPercent = -1;
+let accountAvatar = { email: null, dataUrl: null, pendingFor: null };
 
 try {
   const savedLog = localStorage.getItem('foreverLauncherLog');
@@ -544,11 +545,49 @@ function applyState() {
   $('view-play').hidden = !logged;
   $('account').hidden = !logged;
   $('game-field').textContent = `WoW Forever ${state.gameVersion || '1.60.1.70862'}`;
-  if (logged) {
-    $('account-email').textContent = state.email;
-    $('avatar').textContent = state.email[0].toUpperCase();
-  }
+  if (logged) $('account-email').textContent = state.email;
+  syncAvatar();
   updatePlayButton();
+}
+
+function renderAvatar() {
+  const el = $('avatar');
+  const email = state && state.email;
+  if (!email) {
+    el.textContent = '?';
+    el.style.backgroundImage = '';
+    el.classList.remove('has-image');
+    return;
+  }
+  if (accountAvatar.email === email && accountAvatar.dataUrl) {
+    el.textContent = '';
+    el.style.backgroundImage = `url("${accountAvatar.dataUrl}")`;
+    el.classList.add('has-image');
+  } else {
+    el.textContent = email[0].toUpperCase();
+    el.style.backgroundImage = '';
+    el.classList.remove('has-image');
+  }
+}
+
+function syncAvatar() {
+  const email = state && state.email;
+  if (!email) {
+    accountAvatar = { email: null, dataUrl: null, pendingFor: null };
+    renderAvatar();
+    return;
+  }
+  renderAvatar();
+  if (accountAvatar.email === email || accountAvatar.pendingFor === email) return;
+  accountAvatar.pendingFor = email;
+  invoke('launcher_avatar').then((dataUrl) => {
+    if (!state || state.email !== email) return;
+    accountAvatar = { email, dataUrl: dataUrl || null, pendingFor: null };
+    renderAvatar();
+  }).catch((e) => {
+    console.debug('avatar:', e);
+    if (state && state.email === email && accountAvatar.pendingFor === email) accountAvatar.pendingFor = null;
+  });
 }
 
 async function refresh() {

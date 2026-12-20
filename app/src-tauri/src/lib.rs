@@ -196,6 +196,16 @@ async fn news(state: State<'_, AppState>) -> Result<Vec<api::NewsItem>, String> 
 }
 
 #[tauri::command]
+async fn launcher_avatar(state: State<'_, AppState>) -> Result<Option<String>, String> {
+    let Some(session) = Session::load() else { return Ok(None) };
+    if session.is_expired() {
+        return Ok(None);
+    }
+    let website = state.settings.lock().unwrap().server.website.clone();
+    api::launcher_avatar(&website, &session.token).await
+}
+
+#[tauri::command]
 fn prepare_client_config(state: State<'_, AppState>) -> Result<(), String> {
     let settings = state.settings.lock().unwrap().clone();
     if !settings.game_found() {
@@ -540,7 +550,7 @@ pub fn run() {
         .plugin(tauri_plugin_opener::init())
         .manage(AppState { settings: Mutex::new(Settings::load()), playing: AtomicBool::new(false) })
         .invoke_handler(tauri::generate_handler![
-            get_state, save_settings, set_language, detect_locale, login, logout, server_status, news, prepare_client_config, client_status, update_client, restore_client, install_client, launcher_update_status, install_launcher_update, checks, repair, refresh_session, hide_launcher, show_launcher, quit_launcher, schedule_quit, cancel_quit, play
+            get_state, save_settings, set_language, detect_locale, login, logout, server_status, news, launcher_avatar, prepare_client_config, client_status, update_client, restore_client, install_client, launcher_update_status, install_launcher_update, checks, repair, refresh_session, hide_launcher, show_launcher, quit_launcher, schedule_quit, cancel_quit, play
         ])
         .run(tauri::generate_context!())
         .expect("error while running Дримворлд Навсегда");

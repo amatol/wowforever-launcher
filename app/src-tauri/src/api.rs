@@ -205,8 +205,109 @@ pub async fn news(website: &str) -> Result<Vec<NewsItem>> {
     Ok(items)
 }
 
+#[derive(serde::Deserialize)]
+struct LauncherAvatarPayload {
+    ok: bool,
+    status: String,
+    content_type: Option<String>,
+    image: Option<String>,
+}
+
+fn avatar_data_url(content_type: Option<&str>, image: Option<&str>) -> Option<String> {
+    let content_type = content_type?;
+    if !matches!(content_type, "image/jpeg" | "image/png" | "image/webp") {
+        return None;
+    }
+    let image = image?;
+    if image.is_empty() || image.len() > 800_000 {
+        return None;
+    }
+    let decoded = base64::engine::general_purpose::STANDARD.decode(image.as_bytes()).ok()?;
+    if decoded.is_empty() || decoded.len() > 512 * 1024 {
+        return None;
+    }
+    let detected = if decoded.starts_with(&[0xff, 0xd8, 0xff]) {
+        "image/jpeg"
+    } else if decoded.starts_with(b"\x89PNG\r\n\x1a\n") {
+        "image/png"
+    } else if decoded.len() >= 12 && &decoded[0..4] == b"RIFF" && &decoded[8..12] == b"WEBP" {
+        "image/webp"
+    } else {
+        return None;
+    };
+    if detected != content_type {
+        return None;
+    }
+    Some(format!(
+        "data:{detected};base64,{}",
+        base64::engine::general_purpose::STANDARD.encode(&decoded)
+    ))
+}
+
+/// Telegram avatar of the linked launcher account: an image data URL, or None when there is no avatar.
+/// The launcher token authenticates the request to our website; Telegram itself is never contacted by the launcher.
+pub async fn launcher_avatar(website: &str, token: &str) -> Result<Option<String>> {
+    let base = website.trim().trim_end_matches('/');
+    if base.is_empty() || token.is_empty() {
+        return Ok(None);
+    }
+    let client = reqwest::Client::builder()
+        .connect_timeout(Duration::from_secs(5))
+        .timeout(Duration::from_secs(12))
+        .build()
+        .map_err(|e| e.to_string())?;
+    let res = client
+        .post(format!("{base}/avatar"))
+        .bearer_auth(token)
+        .body("")
+        .send()
+        .await
+        .map_err(describe)?;
+    if !res.status().is_success() {
+        return Ok(None);
+    }
+    let bytes = res.bytes().await.map_err(describe)?;
+    if bytes.len() > 900_000 {
+        return Ok(None);
+    }
+    let Ok(payload) = serde_json::from_slice::<LauncherAvatarPayload>(&bytes) else {
+        return Ok(None);
+    };
+    if !payload.ok || payload.status != "found" {
+        return Ok(None);
+    }
+    Ok(avatar_data_url(payload.content_type.as_deref(), payload.image.as_deref()))
+}
+
 /// True when something accepts TCP connections on address:port.
 pub async fn port_open(address: &str, port: u16) -> bool {
     let Ok(addr) = resolve(address, port).await else { return false };
     matches!(tokio::time::timeout(Duration::from_secs(3), tokio::net::TcpStream::connect(addr)).await, Ok(Ok(_)))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use base64::Engine;
+
+    #[test]
+    fn avatar_payload_is_validated() {
+        let jpeg = b"\xff\xd8\xff\xe0test-avatar";
+        let encoded = base64::engine::general_purpose::STANDARD.encode(jpeg);
+        let url = avatar_data_url(Some("image/jpeg"), Some(&encoded)).expect("valid jpeg avatar");
+        assert!(url.starts_with("data:image/jpeg;base64,"));
+        let decoded = base64::engine::general_purpose::STANDARD
+            .decode(url.trim_start_matches("data:image/jpeg;base64,"))
+            .unwrap();
+        assert_eq!(decoded, jpeg);
+    }
+
+    #[test]
+    fn avatar_payload_rejects_wrong_type_and_magic() {
+        let jpeg = base64::engine::general_purpose::STANDARD.encode(b"\xff\xd8\xff\xe0test");
+        assert!(avatar_data_url(Some("image/png"), Some(&jpeg)).is_none());
+        assert!(avatar_data_url(Some("image/jpeg"), Some("not-base64")).is_none());
+        let html = base64::engine::general_purpose::STANDARD.encode(b"<html>");
+        assert!(avatar_data_url(Some("image/jpeg"), Some(&html)).is_none());
+    }
 }
