@@ -96,7 +96,8 @@ a:hover { text-decoration: underline; }
   width: 34px; height: 34px; border-radius: 50%; display: grid; place-items: center;
   font-weight: 700; color: #fff; background: linear-gradient(160deg, var(--teal), #123245);
   border: 2px solid rgba(241, 196, 91, 0.7);
-  overflow: hidden; background-position: center; background-size: cover; background-repeat: no-repeat;
+  /* Небольшое приближение убирает тёмные участки исходной аватарки у границы круга. */
+  overflow: hidden; background-position: 50% 5%; background-size: 135%; background-repeat: no-repeat;
 }
 .account-text { display: grid; line-height: 1.2; }
 .account-text strong { font-size: 13px; max-width: 220px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
